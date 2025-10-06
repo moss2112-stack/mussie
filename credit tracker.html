@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline Cashbook</title>
+    <!-- Use Tailwind CSS for a modern, responsive design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use the 'Inter' font -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            @apply bg-gray-100 text-gray-800;
+        }
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+        .modal {
+            display: none; /* Hidden by default */
+        }
+        .modal.open {
+            display: flex;
+        }
+    </style>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto bg-white rounded-xl shadow-lg p-6 md:p-8">
+        <div id="main-view">
+            <h1 class="text-3xl md:text-4xl font-bold text-center text-indigo-700 mb-6">Cashbook</h1>
+            
+            <!-- Summary Section -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div class="bg-emerald-100 text-emerald-800 p-4 rounded-lg shadow-md text-center">
+                    <h3 class="text-lg font-semibold">Total Cash In</h3>
+                    <p id="total-income" class="text-2xl font-bold mt-1">ETB 0.00</p>
+                </div>
+                <div class="bg-rose-100 text-rose-800 p-4 rounded-lg shadow-md text-center">
+                    <h3 class="text-lg font-semibold">Total Cash Out</h3>
+                    <p id="total-expenses" class="text-2xl font-bold mt-1">ETB 0.00</p>
+                </div>
+                <div class="bg-blue-100 text-blue-800 p-4 rounded-lg shadow-md text-center">
+                    <h3 class="text-lg font-semibold">Net Balance</h3>
+                    <p id="balance" class="text-2xl font-bold mt-1">ETB 0.00</p>
+                </div>
+            </div>
+
+            <!-- New Gemini Features -->
+            <div class="flex flex-col sm:flex-row justify-center space-y-2 sm:space-y-0 sm:space-x-2 mb-8">
+                <button id="get-insight-btn" class="bg-indigo-600 text-white py-2 px-4 rounded-md font-semibold hover:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                    Get Insight ✨
+                </button>
+                <button id="read-summary-btn" class="bg-slate-600 text-white py-2 px-4 rounded-md font-semibold hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2">
+                    Read Summary 🗣️
+                </button>
+            </div>
+
+            <!-- Add Customer & Customer Balances Section -->
+            <div class="mb-8">
+                <h2 class="text-2xl font-semibold mb-4 text-indigo-700">Customers</h2>
+                <button id="add-customer-btn" class="mb-4 bg-green-600 text-white py-2 px-4 rounded-md font-semibold hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2">
+                    Add New Customer
+                </button>
+                <div id="customer-balances-container" class="space-y-2">
+                    <!-- Customer balances will be added here by JavaScript -->
+                    <p id="no-customers-message" class="text-center text-gray-500 hidden">No customer data available yet.</p>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="mt-8 text-center">
+                <button id="clear-data-btn" class="bg-gray-200 text-gray-700 py-2 px-4 rounded-md font-semibold hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2">
+                    Clear All Data
+                </button>
+            </div>
+        </div>
+
+        <!-- Customer Detail View -->
+        <div id="customer-detail-view" class="hidden">
+            <button id="back-to-main-btn" class="mb-4 bg-gray-200 text-gray-700 py-2 px-4 rounded-md font-semibold hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2">
+                &larr; Back to Main
+            </button>
+            <h2 id="customer-detail-title" class="text-3xl font-bold mb-4 text-indigo-700"></h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                <div class="bg-emerald-100 text-emerald-800 p-4 rounded-lg shadow-md text-center">
+                    <h3 class="text-lg font-semibold">Total Cash In</h3>
+                    <p id="customer-income" class="text-2xl font-bold mt-1">ETB 0.00</p>
+                </div>
+                <div class="bg-rose-100 text-rose-800 p-4 rounded-lg shadow-md text-center">
+                    <h3 class="text-lg font-semibold">Total Cash Out</h3>
+                    <p id="customer-expenses" class="text-2xl font-bold mt-1">ETB 0.00</p>
+                </div>
+            </div>
+
+            <!-- Add Transaction Form for Customer -->
+            <div class="bg-gray-50 p-6 rounded-lg shadow-inner mb-8">
+                <h3 class="text-xl font-semibold mb-4 text-indigo-700">Add New Transaction</h3>
+                <form id="customer-transaction-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="hidden" id="current-customer-name">
+                    <div>
+                        <label for="customer-type" class="block text-sm font-medium text-gray-700">Type</label>
+                        <select id="customer-type" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="cashin">Cash In</option>
+                            <option value="cashout">Cash Out</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="customer-description" class="block text-sm font-medium text-gray-700">Description</label>
+                        <input type="text" id="customer-description" required placeholder="e.g., Service, Payment" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="customer-amount" class="block text-sm font-medium text-gray-700">Amount</label>
+                        <input type="number" id="customer-amount" required min="0.01" step="0.01" placeholder="e.g., 500.00" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="customer-date" class="block text-sm font-medium text-gray-700">Date</label>
+                        <input type="date" id="customer-date" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+                    <div class="col-span-1 md:col-span-2">
+                        <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md font-semibold hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                            Add Transaction
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Customer Transaction List -->
+            <div>
+                <h3 class="text-xl font-semibold mb-4 text-indigo-700">Transaction History</h3>
+                <div id="customer-transaction-list-container" class="space-y-2">
+                    <!-- Transactions for the selected customer will be added here -->
+                </div>
+                <p id="no-customer-transactions-message" class="text-center text-gray-500 mt-4 hidden">No transactions recorded yet for this customer.</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add Customer Modal -->
+    <div id="add-customer-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full justify-center items-center">
+        <div class="relative p-5 bg-white w-96 rounded-xl shadow-lg">
+            <h3 class="text-xl font-bold mb-4">Add New Customer</h3>
+            <form id="add-customer-form">
+                <label for="new-customer-name" class="block text-sm font-medium text-gray-700">Customer Name</label>
+                <input type="text" id="new-customer-name" required placeholder="e.g., John Doe" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <div class="flex justify-end space-x-2 mt-4">
+                    <button type="button" id="cancel-add-btn" class="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Customer Modal (for renaming) -->
+    <div id="edit-customer-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full justify-center items-center">
+        <div class="relative p-5 bg-white w-96 rounded-xl shadow-lg">
+            <h3 class="text-xl font-bold mb-4">Edit Customer Name</h3>
+            <form id="edit-customer-form">
+                <input type="hidden" id="old-customer-name">
+                <label for="new-customer-name-edit" class="block text-sm font-medium text-gray-700">New Name</label>
+                <input type="text" id="new-customer-name-edit" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <div class="flex justify-end space-x-2 mt-4">
+                    <button type="button" id="cancel-edit-btn" class="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Financial Insight Modal -->
+    <div id="insight-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full justify-center items-center">
+        <div class="relative p-8 bg-white w-full max-w-2xl rounded-xl shadow-lg">
+            <h3 class="text-2xl font-bold mb-4">Financial Insight</h3>
+            <div id="insight-content" class="min-h-32 p-4 bg-gray-100 rounded-lg whitespace-pre-wrap overflow-y-auto text-gray-700">
+                <div id="insight-loading" class="flex justify-center items-center h-full">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                </div>
+                <p id="insight-text" class="hidden"></p>
+            </div>
+            <div class="flex justify-end mt-4">
+                <button id="close-insight-btn" class="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Box -->
+    <div id="message-box" class="fixed top-4 right-4 z-50 bg-green-500 text-white px-4 py-3 rounded-lg shadow-xl hidden">
+        <p id="message-text">Success!</p>
+    </div>
+
+    <audio id="tts-audio"></audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set the current date as the default for the date inputs
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('customer-date').value = today;
+        });
+
+        // --- IndexedDB Configuration and Setup ---
+        const DB_NAME = 'CashbookDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'transactions';
+        const CUSTOMER_STORE_NAME = 'customers';
+
+        let db;
+        let cashFlowChartInstance;
+
+        // Function to open and initialize the IndexedDB
+        function openDatabase() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onerror = event => {
+                    console.error('IndexedDB error:', event.target.error);
+                    reject(event.target.error);
+                };
+
+                request.onupgradeneeded = event => {
+                    db = event.target.result;
+                    // Create an object store to hold our transaction data
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                    }
+                    if (!db.objectStoreNames.contains(CUSTOMER_STORE_NAME)) {
+                        db.createObjectStore(CUSTOMER_STORE_NAME, { keyPath: 'name' });
+                    }
+                };
+
+                request.onsuccess = event => {
+                    db = event.target.result;
+                    console.log('Database opened successfully');
+                    resolve(db);
+                };
+            });
+        }
+
+        // --- UI Elements and Event Listeners ---
+        const mainView = document.getElementById('main-view');
+        const customerDetailView = document.getElementById('customer-detail-view');
+        const customerDetailTitle = document.getElementById('customer-detail-title');
+        const backToMainBtn = document.getElementById('back-to-main-btn');
+
+        const addCustomerBtn = document.getElementById('add-customer-btn');
+        const addCustomerModal = document.getElementById('add-customer-modal');
+        const addCustomerForm = document.getElementById('add-customer-form');
+        const newCustomerNameInput = document.getElementById('new-customer-name');
+        const cancelAddBtn = document.getElementById('cancel-add-btn');
+
+        const customerTransactionForm = document.getElementById('customer-transaction-form');
+        const customerTransactionListContainer = document.getElementById('customer-transaction-list-container');
+        const noCustomerTransactionsMessage = document.getElementById('no-customer-transactions-message');
+        const currentCustomerNameInput = document.getElementById('current-customer-name');
+
+        const customerBalancesContainer = document.getElementById('customer-balances-container');
+        const noCustomersMessage = document.getElementById('no-customers-message');
+
+        const totalIncomeEl = document.getElementById('total-income');
+        const totalExpensesEl = document.getElementById('total-expenses');
+        const balanceEl = document.getElementById('balance');
+        const customerIncomeEl = document.getElementById('customer-income');
+        const customerExpensesEl = document.getElementById('customer-expenses');
+
+        const clearDataBtn = document.getElementById('clear-data-btn');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const cashFlowChartCanvas = document.getElementById('cashFlowChart');
+
+        const getInsightBtn = document.getElementById('get-insight-btn');
+        const readSummaryBtn = document.getElementById('read-summary-btn');
+        const insightModal = document.getElementById('insight-modal');
+        const insightLoading = document.getElementById('insight-loading');
+        const insightText = document.getElementById('insight-text');
+        const closeInsightBtn = document.getElementById('close-insight-btn');
+        const ttsAudio = document.getElementById('tts-audio');
+
+        const editCustomerModal = document.getElementById('edit-customer-modal');
+        const editCustomerForm = document.getElementById('edit-customer-form');
+        const oldCustomerNameInput = document.getElementById('old-customer-name');
+        const newCustomerNameEditInput = document.getElementById('new-customer-name-edit');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
+
+        // Main view event listeners
+        addCustomerBtn.addEventListener('click', () => addCustomerModal.classList.add('open'));
+        clearDataBtn.addEventListener('click', () => {
+            if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+                clearAllData();
+            }
+        });
+
+        // Add Customer modal event listeners
+        addCustomerForm.addEventListener('submit', handleAddCustomerSubmit);
+        cancelAddBtn.addEventListener('click', () => {
+            addCustomerModal.classList.remove('open');
+            addCustomerForm.reset();
+        });
+
+        // Customer Detail view event listeners
+        backToMainBtn.addEventListener('click', showMainView);
+        customerTransactionForm.addEventListener('submit', handleCustomerTransactionSubmit);
+
+        // Edit Customer modal event listeners
+        editCustomerForm.addEventListener('submit', handleEditCustomerSubmit);
+        cancelEditBtn.addEventListener('click', () => {
+            editCustomerModal.classList.remove('open');
+        });
+
+        // Event delegation for dynamically created elements
+        customerBalancesContainer.addEventListener('click', (e) => {
+            if (e.target.closest('.customer-card')) {
+                const customerName = e.target.closest('.customer-card').dataset.customerName;
+                showCustomerDetailView(customerName);
+            }
+        });
+
+        customerDetailView.addEventListener('click', (e) => {
+            if (e.target.classList.contains('edit-customer-btn')) {
+                const customerName = e.target.dataset.customerName;
+                openEditCustomerModal(customerName);
+            }
+        });
+
+        // Gemini API event listeners
+        getInsightBtn.addEventListener('click', getFinancialInsight);
+        readSummaryBtn.addEventListener('click', readSummary);
+        closeInsightBtn.addEventListener('click', () => {
+            insightModal.classList.remove('open');
+        });
+
+        // --- Core Application Logic ---
+
+        function showMainView() {
+            mainView.classList.remove('hidden');
+            customerDetailView.classList.add('hidden');
+            loadTransactions();
+            loadCustomers();
+        }
+
+        async function showCustomerDetailView(customerName) {
+            mainView.classList.add('hidden');
+            customerDetailView.classList.remove('hidden');
+            customerDetailTitle.textContent = customerName;
+            currentCustomerNameInput.value = customerName;
+            
+            const allTransactions = await getAllTransactions();
+            const customerTransactions = allTransactions.filter(t => t.customer === customerName);
+            
+            renderCustomerTransactions(customerTransactions);
+            calculateCustomerSummary(customerTransactions);
+        }
+
+        // Handle the form submission to add a new customer
+        async function handleAddCustomerSubmit(event) {
+            event.preventDefault();
+            const customerName = newCustomerNameInput.value.trim();
+
+            if (customerName) {
+                try {
+                    await addCustomer(customerName);
+                    addCustomerModal.classList.remove('open');
+                    addCustomerForm.reset();
+                    loadCustomers();
+                    showMessage(`Customer "${customerName}" added successfully!`);
+                } catch (error) {
+                    showMessage(`Error adding customer: ${error.message}`, 'bg-red-500');
+                }
+            }
+        }
+
+        // Add a new customer to IndexedDB
+        function addCustomer(customerName) {
+            return new Promise((resolve, reject) => {
+                const transactionDb = db.transaction(CUSTOMER_STORE_NAME, 'readwrite');
+                const store = transactionDb.objectStore(CUSTOMER_STORE_NAME);
+                const request = store.add({ name: customerName });
+
+                request.onsuccess = () => resolve();
+                request.onerror = event => reject(event.target.error);
+            });
+        }
+        
+        // Handle the form submission to add a new transaction for a specific customer
+        function handleCustomerTransactionSubmit(event) {
+            event.preventDefault();
+
+            const newTransaction = {
+                type: document.getElementById('customer-type').value,
+                description: document.getElementById('customer-description').value,
+                customer: currentCustomerNameInput.value,
+                amount: parseFloat(document.getElementById('customer-amount').value),
+                date: document.getElementById('customer-date').value
+            };
+
+            // Basic validation
+            if (!newTransaction.description || newTransaction.amount <= 0) {
+                showMessage('Please enter a valid description and amount.', 'bg-red-500');
+                return;
+            }
+            
+            saveTransaction(newTransaction);
+        }
+
+        // Save a new transaction to the IndexedDB
+        function saveTransaction(transaction) {
+            const transactionDb = db.transaction(STORE_NAME, 'readwrite');
+            const store = transactionDb.objectStore(STORE_NAME);
+            const request = store.add(transaction);
+
+            request.onsuccess = () => {
+                console.log('Transaction added:', transaction);
+                customerTransactionForm.reset();
+                document.getElementById('customer-date').valueAsDate = new Date();
+                showCustomerDetailView(transaction.customer);
+                showMessage('Transaction added successfully!');
+            };
+
+            request.onerror = event => {
+                console.error('Error adding transaction:', event.target.error);
+                showMessage('Error adding transaction.', 'bg-red-500');
+            };
+        }
+
+        // Get all transactions from IndexedDB
+        function getAllTransactions() {
+            return new Promise((resolve, reject) => {
+                const transactionDb = db.transaction(STORE_NAME, 'readonly');
+                const store = transactionDb.objectStore(STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = event => resolve(event.target.result);
+                request.onerror = event => reject(event.target.error);
+            });
+        }
+        
+        // Fetch all transactions and customers from IndexedDB and render them
+        async function loadTransactions() {
+            if (!db) {
+                console.error('Database not initialized');
+                return;
+            }
+            try {
+                const transactions = await getAllTransactions();
+                renderTransactions(transactions);
+                calculateSummary(transactions);
+                renderChart(transactions);
+            } catch (error) {
+                console.error('Error loading transactions:', error);
+                showMessage('Error loading transactions.', 'bg-red-500');
+            }
+        }
+        
+        // Fetch all customers and their balances from IndexedDB
+        async function loadCustomers() {
+            if (!db) {
+                console.error('Database not initialized');
+                return;
+            }
+            try {
+                const transactions = await getAllTransactions();
+                const customers = await getAllCustomers();
+                
+                const customerBalances = calculateCustomerBalances(transactions);
+                renderCustomerBalances(customers, customerBalances);
+            } catch (error) {
+                console.error('Error loading customers:', error);
+                showMessage('Error loading customers.', 'bg-red-500');
+            }
+        }
+
+        // Get all customers from IndexedDB
+        function getAllCustomers() {
+            return new Promise((resolve, reject) => {
+                const transactionDb = db.transaction(CUSTOMER_STORE_NAME, 'readonly');
+                const store = transactionDb.objectStore(CUSTOMER_STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = event => resolve(event.target.result);
+                request.onerror = event => reject(event.target.error);
+            });
+        }
+
+        // Render the list of transactions on the page (Main View, unused in this version but kept for future use)
+        function renderTransactions(transactions) {
+            // This function is now superseded by renderCustomerTransactions
+            // but is kept for completeness or future use of a global view.
+        }
+
+        // Render the list of transactions for a specific customer
+        function renderCustomerTransactions(transactions) {
+            customerTransactionListContainer.innerHTML = '';
+            if (transactions.length === 0) {
+                noCustomerTransactionsMessage.classList.remove('hidden');
+            } else {
+                noCustomerTransactionsMessage.classList.add('hidden');
+                transactions.forEach(transaction => {
+                    const transactionEl = document.createElement('div');
+                    const amountClass = transaction.type === 'cashin' ? 'text-emerald-600' : 'text-rose-600';
+                    const amountSign = transaction.type === 'cashin' ? '+' : '-';
+                    
+                    transactionEl.className = `p-4 rounded-lg shadow-sm border-l-4 ${transaction.type === 'cashin' ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50'}`;
+                    transactionEl.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-lg font-semibold">${transaction.description}</p>
+                                <p class="text-sm text-gray-500">${transaction.date}</p>
+                            </div>
+                            <p class="text-xl font-bold ${amountClass}">
+                                ${amountSign}ETB ${transaction.amount.toFixed(2)}
+                            </p>
+                        </div>
+                    `;
+                    customerTransactionListContainer.appendChild(transactionEl);
+                });
+            }
+        }
+
+        // Calculate and update the overall summary totals
+        function calculateSummary(transactions) {
+            let totalCashIn = 0;
+            let totalCashOut = 0;
+
+            transactions.forEach(transaction => {
+                if (transaction.type === 'cashin') {
+                    totalCashIn += transaction.amount;
+                } else {
+                    totalCashOut += transaction.amount;
+                }
+            });
+
+            const netBalance = totalCashIn - totalCashOut;
+
+            totalIncomeEl.textContent = `ETB ${totalCashIn.toFixed(2)}`;
+            totalExpensesEl.textContent = `ETB ${totalCashOut.toFixed(2)}`;
+            balanceEl.textContent = `ETB ${netBalance.toFixed(2)}`;
+            
+            // Update balance color
+            if (netBalance > 0) {
+                balanceEl.parentElement.classList.remove('bg-rose-100', 'bg-gray-100');
+                balanceEl.parentElement.classList.add('bg-blue-100');
+            } else if (netBalance < 0) {
+                balanceEl.parentElement.classList.remove('bg-blue-100', 'bg-gray-100');
+                balanceEl.parentElement.classList.add('bg-rose-100');
+            } else {
+                balanceEl.parentElement.classList.remove('bg-blue-100', 'bg-rose-100');
+                balanceEl.parentElement.classList.add('bg-gray-100');
+            }
+        }
+        
+        // Calculate and display summary for a specific customer
+        function calculateCustomerSummary(transactions) {
+            let totalCashIn = 0;
+            let totalCashOut = 0;
+
+            transactions.forEach(transaction => {
+                if (transaction.type === 'cashin') {
+                    totalCashIn += transaction.amount;
+                } else {
+                    totalCashOut += transaction.amount;
+                }
+            });
+            customerIncomeEl.textContent = `ETB ${totalCashIn.toFixed(2)}`;
+            customerExpensesEl.textContent = `ETB ${totalCashOut.toFixed(2)}`;
+        }
+
+        // Calculate balances for each customer
+        function calculateCustomerBalances(transactions) {
+            const customerBalances = {};
+            transactions.forEach(transaction => {
+                const customer = transaction.customer;
+                if (!customerBalances[customer]) {
+                    customerBalances[customer] = { cashin: 0, cashout: 0 };
+                }
+                if (transaction.type === 'cashin') {
+                    customerBalances[customer].cashin += transaction.amount;
+                } else {
+                    customerBalances[customer].cashout += transaction.amount;
+                }
+            });
+            return customerBalances;
+        }
+
+        // Render the list of customer balances
+        function renderCustomerBalances(customers, balances) {
+            customerBalancesContainer.innerHTML = '';
+            if (customers.length === 0) {
+                noCustomersMessage.classList.remove('hidden');
+                return;
+            } else {
+                noCustomersMessage.classList.add('hidden');
+            }
+
+            customers.forEach(customerObj => {
+                const customer = customerObj.name;
+                const customerData = balances[customer] || { cashin: 0, cashout: 0 };
+                const netBalance = customerData.cashin - customerData.cashout;
+                const balanceClass = netBalance >= 0 ? 'text-blue-600' : 'text-rose-600';
+                
+                const customerEl = document.createElement('div');
+                customerEl.className = `customer-card p-4 rounded-lg shadow-sm bg-white border-l-4 ${netBalance >= 0 ? 'border-blue-500' : 'border-rose-500'} cursor-pointer hover:bg-gray-50 transition-colors`;
+                customerEl.dataset.customerName = customer;
+                customerEl.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <h4 class="text-lg font-semibold">${customer}</h4>
+                        <div class="flex items-center space-x-2">
+                             <div class="text-right">
+                                <p class="text-lg font-bold ${balanceClass}">Net: ETB ${netBalance.toFixed(2)}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                customerBalancesContainer.appendChild(customerEl);
+            });
+        }
+        
+        // Render the cash flow chart using Chart.js
+        function renderChart(transactions) {
+            // Destroy existing chart to prevent duplicates
+            if (cashFlowChartInstance) {
+                cashFlowChartInstance.destroy();
+            }
+
+            // Aggregate data by date
+            const dataByDate = transactions.reduce((acc, transaction) => {
+                const date = transaction.date;
+                if (!acc[date]) {
+                    acc[date] = { cashin: 0, cashout: 0 };
+                }
+                if (transaction.type === 'cashin') {
+                    acc[date].cashin += transaction.amount;
+                } else {
+                    acc[date].cashout += transaction.amount;
+                }
+                return acc;
+            }, {});
+
+            const labels = Object.keys(dataByDate).sort();
+            const cashinData = labels.map(date => dataByDate[date].cashin);
+            const cashoutData = labels.map(date => dataByDate[date].cashout);
+
+            const data = {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Cash In (ETB)',
+                        data: cashinData,
+                        borderColor: '#10B981', // emerald-500
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        fill: true,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'Cash Out (ETB)',
+                        data: cashoutData,
+                        borderColor: '#F43F5E', // rose-500
+                        backgroundColor: 'rgba(244, 63, 94, 0.2)',
+                        fill: true,
+                        tension: 0.3
+                    }
+                ]
+            };
+
+            const config = {
+                type: 'line',
+                data: data,
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Daily Cash Flow'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Amount (ETB)'
+                            }
+                        }
+                    }
+                },
+            };
+
+            cashFlowChartInstance = new Chart(cashFlowChartCanvas, config);
+        }
+
+        // Open the modal to edit a customer's name
+        function openEditCustomerModal(customerName) {
+            oldCustomerNameInput.value = customerName;
+            newCustomerNameEditInput.value = customerName;
+            editCustomerModal.classList.add('open');
+        }
+
+        // Handle the submission of the edit customer form
+        async function handleEditCustomerSubmit(event) {
+            event.preventDefault();
+            const oldName = oldCustomerNameInput.value;
+            const newName = newCustomerNameEditInput.value.trim();
+
+            if (newName && newName !== oldName) {
+                try {
+                    await updateCustomerNameInTransactions(oldName, newName);
+                    await updateCustomerNameInCustomers(oldName, newName);
+                    editCustomerModal.classList.remove('open');
+                    showCustomerDetailView(newName);
+                    showMessage(`Customer "${oldName}" was renamed to "${newName}".`);
+                } catch (error) {
+                    showMessage('Error updating customer name.', 'bg-red-500');
+                }
+            } else {
+                showMessage('New name cannot be empty or the same as the old name.', 'bg-red-500');
+            }
+        }
+        
+        // Update customer names in the transactions store
+        function updateCustomerNameInTransactions(oldName, newName) {
+            return new Promise((resolve, reject) => {
+                const transactionDb = db.transaction(STORE_NAME, 'readwrite');
+                const store = transactionDb.objectStore(STORE_NAME);
+                const request = store.getAll();
+
+                request.onsuccess = event => {
+                    const transactions = event.target.result;
+                    const transactionsToUpdate = transactions.map(t => {
+                        if (t.customer === oldName) {
+                            return { ...t, customer: newName };
+                        }
+                        return t;
+                    });
+                    store.clear();
+                    transactionsToUpdate.forEach(t => store.add(t));
+                    transactionDb.oncomplete = () => resolve();
+                    transactionDb.onerror = event => reject(event.target.error);
+                };
+                request.onerror = event => reject(event.target.error);
+            });
+        }
+        
+        // Update customer names in the customers store
+        function updateCustomerNameInCustomers(oldName, newName) {
+            return new Promise((resolve, reject) => {
+                const transactionDb = db.transaction(CUSTOMER_STORE_NAME, 'readwrite');
+                const store = transactionDb.objectStore(CUSTOMER_STORE_NAME);
+                
+                const getRequest = store.get(oldName);
+                getRequest.onsuccess = () => {
+                    const customer = getRequest.result;
+                    if (customer) {
+                        store.delete(oldName);
+                        store.add({ name: newName });
+                        transactionDb.oncomplete = () => resolve();
+                        transactionDb.onerror = event => reject(event.target.error);
+                    } else {
+                        resolve(); // Customer not found, no need to update
+                    }
+                };
+                getRequest.onerror = event => reject(event.target.error);
+            });
+        }
+
+        // Handle clearing all data from the database
+        function clearAllData() {
+            if (!db) {
+                showMessage('Database not initialized', 'bg-red-500');
+                return;
+            }
+            const transactionDb = db.transaction([STORE_NAME, CUSTOMER_STORE_NAME], 'readwrite');
+            const transactionsStore = transactionDb.objectStore(STORE_NAME);
+            const customersStore = transactionDb.objectStore(CUSTOMER_STORE_NAME);
+            
+            transactionsStore.clear();
+            customersStore.clear();
+
+            transactionDb.oncomplete = () => {
+                console.log('All data cleared');
+                showMainView();
+                showMessage('All data cleared successfully!', 'bg-yellow-500');
+            };
+
+            transactionDb.onerror = event => {
+                console.error('Error clearing data:', event.target.error);
+                showMessage('Error clearing data.', 'bg-red-500');
+            };
+        }
+
+        // --- Gemini API Functions ---
+
+        // Function to get financial insights from Gemini
+        async function getFinancialInsight() {
+            insightModal.classList.add('open');
+            insightText.classList.add('hidden');
+            insightLoading.classList.remove('hidden');
+            getInsightBtn.disabled = true;
+            
+            try {
+                const transactions = await getAllTransactions();
+
+                if (transactions.length === 0) {
+                    insightText.textContent = "Please add some transactions to get a financial insight.";
+                    insightText.classList.remove('hidden');
+                    insightLoading.classList.add('hidden');
+                    return;
+                }
+
+                // Construct the prompt with transaction data
+                const transactionData = JSON.stringify(transactions);
+                const prompt = `Based on the following cashbook transaction data, provide a concise financial insight report.
+                The report should include:
+                1. A brief summary of the overall financial status.
+                2. Identification of the top income source (based on customer name or description).
+                3. Identification of the top expense category or customer.
+                4. One key actionable recommendation for improving the user's financial health.
+                
+                The data is in JSON format: ${transactionData}`;
+
+                let retries = 0;
+                const maxRetries = 3;
+                let delay = 1000;
+                let responseText = "Sorry, I couldn't generate the insights. Please try again later.";
+
+                while (retries < maxRetries) {
+                    try {
+                        let chatHistory = [];
+                        chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+                        const payload = { contents: chatHistory };
+                        const apiKey = ""
+                        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                        
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`API error: ${response.status}`);
+                        }
+
+                        const result = await response.json();
+                        if (result.candidates && result.candidates.length > 0 &&
+                            result.candidates[0].content && result.candidates[0].content.parts &&
+                            result.candidates[0].content.parts.length > 0) {
+                            responseText = result.candidates[0].content.parts[0].text;
+                            break; // Success, exit the loop
+                        } else {
+                            throw new Error("Invalid API response format");
+                        }
+                    } catch (error) {
+                        console.error('Error fetching insight:', error);
+                        retries++;
+                        if (retries < maxRetries) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2; // Exponential backoff
+                        }
+                    }
+                }
+                
+                insightText.textContent = responseText;
+                insightText.classList.remove('hidden');
+                insightLoading.classList.add('hidden');
+            } catch (error) {
+                insightText.textContent = "Could not retrieve transactions. Please try again.";
+                insightText.classList.remove('hidden');
+                insightLoading.classList.add('hidden');
+            } finally {
+                getInsightBtn.disabled = false;
+            }
+        }
+
+        // Function to read the summary aloud using Gemini TTS
+        async function readSummary() {
+            readSummaryBtn.disabled = true;
+            const cashIn = totalIncomeEl.textContent;
+            const cashOut = totalExpensesEl.textContent;
+            const balance = balanceEl.textContent;
+
+            const textToSpeak = `Say in an informative and friendly tone: The total cash in is ${cashIn}. The total cash out is ${cashOut}. The net balance is ${balance}.`;
+
+            let retries = 0;
+            const maxRetries = 3;
+            let delay = 1000;
+            let audioPlayed = false;
+
+            while (retries < maxRetries) {
+                try {
+                    const payload = {
+                        contents: [{
+                            parts: [{ text: textToSpeak }]
+                        }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: { voiceName: "Puck" }
+                                }
+                            }
+                        },
+                        model: "gemini-2.5-flash-preview-tts"
+                    };
+                    const apiKey = ""; // Leave as-is
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                    
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const result = await response.json();
+                    const part = result?.candidates?.[0]?.content?.parts?.[0];
+                    const audioData = part?.inlineData?.data;
+                    const mimeType = part?.inlineData?.mimeType;
+
+                    if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                        const sampleRate = 16000; // API returns 16k Hz PCM
+                        const pcmData = base64ToArrayBuffer(audioData);
+                        const pcm16 = new Int16Array(pcmData);
+                        const wavBlob = pcmToWav(pcm16, sampleRate);
+                        const audioUrl = URL.createObjectURL(wavBlob);
+                        
+                        ttsAudio.src = audioUrl;
+                        ttsAudio.play();
+                        audioPlayed = true;
+                        break; // Success, exit loop
+                    } else {
+                        throw new Error("Invalid TTS API response format");
+                    }
+                } catch (error) {
+                    console.error("TTS API call failed:", error);
+                    retries++;
+                    if (retries < maxRetries) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2; // Exponential backoff
+                    }
+                }
+            }
+
+            if (!audioPlayed) {
+                showMessage("Failed to read summary aloud.", "bg-red-500");
+            }
+
+            readSummaryBtn.disabled = false;
+        }
+
+        // Convert Base64 string to ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // Convert PCM audio data to a WAV Blob
+        function pcmToWav(pcmData, sampleRate) {
+            const pcmLength = pcmData.length;
+            const buffer = new ArrayBuffer(44 + pcmLength * 2);
+            const view = new DataView(buffer);
+
+            // RIFF identifier
+            writeString(view, 0, 'RIFF');
+            // file length
+            view.setUint32(4, 36 + pcmLength * 2, true);
+            // RIFF type
+            writeString(view, 8, 'WAVE');
+            // format chunk identifier
+            writeString(view, 12, 'fmt ');
+            // format chunk length
+            view.setUint32(16, 16, true);
+            // sample format (raw)
+            view.setUint16(20, 1, true);
+            // channel count
+            view.setUint16(22, 1, true);
+            // sample rate
+            view.setUint32(24, sampleRate, true);
+            // byte rate (sample rate * block align)
+            view.setUint32(28, sampleRate * 2, true);
+            // block align (channel count * bytes per sample)
+            view.setUint16(32, 2, true);
+            // bits per sample
+            view.setUint16(34, 16, true);
+            // data chunk identifier
+            writeString(view, 36, 'data');
+            // data chunk length
+            view.setUint32(40, pcmLength * 2, true);
+            // write the PCM data
+            let offset = 44;
+            for (let i = 0; i < pcmLength; i++, offset += 2) {
+                view.setInt16(offset, pcmData[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // --- Utility Functions ---
+
+        // Function to show a temporary message box
+        function showMessage(message, bgColor = 'bg-green-500') {
+            messageText.textContent = message;
+            messageBox.className = `fixed top-4 right-4 z-50 text-white px-4 py-3 rounded-lg shadow-xl ${bgColor}`;
+            messageBox.classList.remove('hidden');
+
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // --- Initialization ---
+        openDatabase().then(() => {
+            showMainView();
+        });
+    </script>
+</body>
+</html>
